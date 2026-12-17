@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pixelmålare</title>
 <meta name="claude:search" content="En enkel pixel art-målarapp där man väljer rutnätets bredd och höjd i pixlar och målar ruta för ruta. Färger väljs med hex-kod eller från en palett med flera nyanser av varje färg. Har penna med valbar storlek, sudd, fyll-hink, fyllgummi, pipett, ångra och export till PNG. Liknar en enkel sprite-editor.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff5c8a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -208,5 +212,6 @@ renderSizes();setTool(S.tool);setColor(S.color);renderRecent();ub();layout();
 hot?.ready?.(d=>{if(d?.px){Object.assign(S,d);$('w').value=S.w;$('h').value=S.h;layout()}});
 }
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
 </html>
