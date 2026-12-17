@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixelmålare</title>
+<meta name="claude:search" content="En enkel pixel art-målarapp där man väljer rutnätets bredd och höjd i pixlar och målar ruta för ruta. Färger väljs med hex-kod eller från en palett med flera nyanser av varje färg. Har penna med valbar storlek, sudd, fyll-hink, fyllgummi, pipett, ångra och export till PNG. Liknar en enkel sprite-editor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#14131a);--panel:light-dark(#ffffff,#1f1e27);--ink:light-dark(#1a1922,#f2f0ea);--mute:light-dark(#6b6875,#a19eab);--line:light-dark(#dcd7cc,#34323f);--acc:#ff3d6e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;flex-wrap:wrap}
+h1{font:400 clamp(20px,5vw,30px)/1.05 Silkscreen,monospace;margin:0;flex:1 0 auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:0 16px 24px;max-width:1240px;margin:auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{background:var(--panel);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:center}
+#wrap{position:relative;line-height:0;background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:16px 16px;background-position:0 0,8px 8px;box-shadow:0 0 0 1px var(--line)}
+canvas{display:block;touch-action:none;image-rendering:pixelated;cursor:crosshair}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border-radius:14px;padding:12px}
+.card h2{font:600 13px/1.2 Inter,sans-serif;color:var(--mute);margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4}
+input[type=number],input[type=text]{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+input[type=number]{width:80px}
+#hex{width:120px;font-family:ui-monospace,monospace;text-transform:uppercase}
+#hex.bad{border-color:var(--acc)}
+#cur{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);padding:0;overflow:hidden;position:relative}
+#cur input{position:absolute;inset:-8px;width:60px;height:60px;border:0;padding:0;cursor:pointer}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#sizes button{min-width:44px;padding:0 8px}
+.tools button{padding:0 4px;font-size:14px}
+#pal{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
+#pal button,#recent button{min-height:0;aspect-ratio:1;padding:0;border-radius:5px;border:1px solid rgba(0,0,0,.12)}
+#pal button.sel,#recent button.sel{outline:3px solid var(--ink);outline-offset:1px}
+#recent{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;min-height:20px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+label{font-size:14px;color:var(--mute)}
+dialog{border:0;border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(92vw,520px)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog img{max-width:100%;image-rendering:pixelated;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pixelmålare</h1>
+  <button id="undo" aria-label="Ångra">↶</button>
+  <button id="redo" aria-label="Gör om">↷</button>
+  <button id="save" class="pri" aria-label="Spara som PNG">Spara</button>
+</header>
+<main>
+  <section id="stage"><div id="wrap"><canvas id="cv"></canvas></div></section>
+  <aside>
+    <div class="card">
+      <div class="tools">
+        <button data-t="pen" class="on">Penna</button>
+        <button data-t="erase">Sudd</button>
+        <button data-t="fill">Fyll</button>
+        <button data-t="efill">Fyllgummi</button>
+        <button data-t="pick">Pipett</button>
+      </div>
+      <h2 style="margin-top:12px">Penselstorlek</h2>
+      <div class="row" id="sizes"></div>
+    </div>
+    <div class="card">
+      <h2>Färg</h2>
+      <div class="row">
+        <label id="cur" title="Välj färg"><input type="color" id="picker" value="#ff3d6e" aria-label="Färgväljare"></label>
+        <input type="text" id="hex" value="#FF3D6E" maxlength="7" aria-label="Hex-kod" autocomplete="off" spellcheck="false">
+      </div>
+      <h2 style="margin-top:12px">Nyanser</h2>
+      <div id="pal"></div>
+      <h2 style="margin-top:12px">Senast använda</h2>
+      <div id="recent"></div>
+    </div>
+    <div class="card">
+      <h2>Rutnät</h2>
+      <div class="row">
+        <label>Bredd <input type="number" id="w" min="1" max="64" value="32"></label>
+        <label>Höjd <input type="number" id="h" min="1" max="64" value="32"></label>
+        <button id="apply">Ändra</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label><input type="checkbox" id="grid" checked> Visa rutor</label>
+        <button id="clear">Rensa allt</button>
+      </div>
+      <p class="note">1–64 pixlar per sida. Det du ritat behålls när du ändrar storlek.</p>
+    </div>
+  </aside>
+</main>
+<dialog id="dlg"><p id="dlgText"></p><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="dlgNo">Avbryt</button><button id="dlgYes" class="pri">OK</button></div></dialog>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='pixelmalare-v1';
+const HUES=[['Röd',0],['Orange',28],['Gul',50],['Lime',85],['Grön',130],['Turkos',170],['Cyan',190],['Blå',220],['Indigo',250],['Lila',280],['Rosa',320],['Brun',25,45]];
+const LIGHT=[18,30,42,54,66,78,90];
+const hsl2hex=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1)))).toString(16).padStart(2,'0');return('#'+f(0)+f(8)+f(4)).toUpperCase()};
+const palette=[];
+for(const [,hue,sat] of HUES){palette.push(LIGHT.map(l=>hsl2hex(hue,sat||85,l)))}
+palette.push(['#000000','#2B2B2B','#555555','#808080','#AAAAAA','#D4D4D4','#FFFFFF']);
+// 9 columns: rows of 7 shades + 2 blanks would waste room, so flatten: each hue row = 7 shades, padded to 9 with extra light/dark
+const cols=[];palette.forEach(r=>cols.push(...r));
+
+let S={w:32,h:32,size:1,px:new Array(1024).fill(null),color:'#FF3D6E',tool:'pen',grid:true,recent:[]};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.w&&d.px&&d.px.length===d.w*d.h)S=Object.assign(S,d)}catch(e){}
+const hot=window.claude?.hot;
+if(hot?.data?.px)S=Object.assign(S,hot.data);
+
+const undo=[],redo=[];
+const cv=$('cv'),ctx=cv.getContext('2d');let cell=20;
+
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+hot?.snapshot?.(()=>S);
+
+function layout(){
+  const st=$('stage'),aw=st.clientWidth-24,ah=Math.max(window.innerHeight*(innerWidth<820?.55:.8),240);
+  cell=Math.max(2,Math.floor(Math.min(aw/S.w,ah/S.h)));
+  cv.width=S.w*cell;cv.height=S.h*cell;draw();
+}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let i=0;i<S.px.length;i++){const c=S.px[i];if(c){ctx.fillStyle=c;ctx.fillRect((i%S.w)*cell,Math.floor(i/S.w)*cell,cell,cell)}}
+  if(S.grid&&cell>=5){ctx.strokeStyle='rgba(0,0,0,.15)';ctx.lineWidth=1;ctx.beginPath();
+    for(let x=1;x<S.w;x++){ctx.moveTo(x*cell+.5,0);ctx.lineTo(x*cell+.5,cv.height)}
+    for(let y=1;y<S.h;y++){ctx.moveTo(0,y*cell+.5);ctx.lineTo(cv.width,y*cell+.5)}
+    ctx.stroke()}
+}
+function snap(){undo.push(S.px.slice());if(undo.length>100)undo.shift();redo.length=0;ub()}
+function ub(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length}
+function setColor(c,fromHex){
+  c=c.toUpperCase();S.color=c;$('picker').value=c.toLowerCase();if(!fromHex)$('hex').value=c;$('hex').classList.remove('bad');
+  document.querySelectorAll('#pal button,#recent button').forEach(b=>b.classList.toggle('sel',b.dataset.c===c));
+  if(S.tool==='erase'||S.tool==='pick')setTool('pen');else if(S.tool==='efill')setTool('fill');persist();
+}
+function addRecent(c){if(S.recent[0]===c)return;S.recent=[c,...S.recent.filter(x=>x!==c)].slice(0,18);renderRecent()}
+function renderRecent(){$('recent').innerHTML=S.recent.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="${c}"${c===S.color?' class="sel"':''}></button>`).join('')}
+const SIZES=[1,2,3,4,6];
+function renderSizes(){$('sizes').innerHTML=SIZES.map(n=>`<button data-n="${n}"${n===(S.size||1)?' class="on"':''}>${n}</button>`).join('')}
+$('sizes').onclick=e=>{const n=+e.target.dataset?.n;if(n){S.size=n;renderSizes();persist()}};
+function setTool(t){S.tool=t;document.querySelectorAll('.tools button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));persist()}
+
+$('pal').style.gridTemplateColumns='repeat(7,minmax(0,1fr))';
+$('pal').innerHTML=cols.map(c=>`<button data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
+$('pal').onclick=$('recent').onclick=e=>{const c=e.target.dataset?.c;if(c)setColor(c)};
+$('picker').oninput=e=>setColor(e.target.value);
+$('hex').oninput=e=>{let v=e.target.value.trim();if(v[0]!=='#')v='#'+v;
+  if(/^#[0-9a-f]{3}$/i.test(v))v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];
+  if(/^#[0-9a-f]{6}$/i.test(v))setColor(v,true);else e.target.classList.add('bad')};
+$('hex').onblur=()=>{$('hex').value=S.color;$('hex').classList.remove('bad')};
+document.querySelector('.tools').onclick=e=>{const t=e.target.dataset?.t;if(t)setTool(t)};
+
+function idx(e){const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*S.w),y=Math.floor((e.clientY-r.top)/r.height*S.h);return x>=0&&y>=0&&x<S.w&&y<S.h?y*S.w+x:-1}
+function fill(i,to){const from=S.px[i];if(from===to)return;const st=[i];while(st.length){const j=st.pop();if(S.px[j]!==from)continue;S.px[j]=to;const x=j%S.w;if(x>0)st.push(j-1);if(x<S.w-1)st.push(j+1);if(j>=S.w)st.push(j-S.w);if(j+S.w<S.px.length)st.push(j+S.w)}}
+let down=false,last=-1,changed=false;
+function paint(i){if(i<0||i===last)return;last=i;const v=S.tool==='erase'?null:S.color,n=S.size||1,o=Math.floor((n-1)/2),cx=i%S.w,cy=Math.floor(i/S.w);let ch=false;
+  for(let y=cy-o;y<cy-o+n;y++)for(let x=cx-o;x<cx-o+n;x++){if(x<0||y<0||x>=S.w||y>=S.h)continue;const j=y*S.w+x;if(S.px[j]!==v){S.px[j]=v;ch=true}}
+  if(ch){changed=true;draw()}}
+function line(a,b){ // fill gaps on fast strokes
+  if(a<0){paint(b);return}let x0=a%S.w,y0=Math.floor(a/S.w);const x1=b%S.w,y1=Math.floor(b/S.w),dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let er=dx+dy;
+  while(true){paint(y0*S.w+x0);if(x0===x1&&y0===y1)break;const e2=2*er;if(e2>=dy){er+=dy;x0+=sx}if(e2<=dx){er+=dx;y0+=sy}}}
+cv.addEventListener('pointerdown',e=>{const i=idx(e);if(i<0)return;e.preventDefault();
+  if(S.tool==='pick'){if(S.px[i])setColor(S.px[i]);return}
+  snap();
+  if(S.tool==='fill'||S.tool==='efill'){const to=S.tool==='fill'?S.color:null;if(S.px[i]===to){undo.pop();ub();return}fill(i,to);if(to)addRecent(to);draw();persist();return}
+  down=true;changed=false;last=-1;cv.setPointerCapture(e.pointerId);paint(i)});
+cv.addEventListener('pointermove',e=>{if(!down)return;const i=idx(e);if(i>=0)line(last,i)});
+const up=()=>{if(!down)return;down=false;if(!changed){undo.pop();ub()}else{if(S.tool==='pen')addRecent(S.color);persist()}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+$('undo').onclick=()=>{if(!undo.length)return;redo.push(S.px);S.px=undo.pop();if(S.px.length!==S.w*S.h){/*size changed*/}draw();ub();persist()};
+$('redo').onclick=()=>{if(!redo.length)return;undo.push(S.px);S.px=redo.pop();draw();ub();persist()};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).click()}});
+
+$('apply').onclick=()=>{const w=Math.min(64,Math.max(1,parseInt($('w').value)||32)),h=Math.min(64,Math.max(1,parseInt($('h').value)||32));
+  $('w').value=w;$('h').value=h;if(w===S.w&&h===S.h)return;
+  const n=new Array(w*h).fill(null);for(let y=0;y<Math.min(h,S.h);y++)for(let x=0;x<Math.min(w,S.w);x++)n[y*w+x]=S.px[y*S.w+x];
+  S.w=w;S.h=h;S.px=n;undo.length=redo.length=0;ub();persist();layout()};
+$('grid').onchange=e=>{S.grid=e.target.checked;draw();persist()};
+
+const dlg=$('dlg');
+function ask(text,body,yes,yesLabel){$('dlgText').textContent=text;$('dlgBody').replaceChildren(...(body?[body]:[]));$('dlgYes').textContent=yesLabel||'OK';$('dlgYes').hidden=!yes;$('dlgNo').textContent=yes?'Avbryt':'Stäng';
+  $('dlgYes').onclick=()=>{dlg.close();yes&&yes()};$('dlgNo').onclick=()=>dlg.close();dlg.showModal()}
+$('clear').onclick=()=>ask('Rensa hela teckningen?',null,()=>{snap();S.px=new Array(S.w*S.h).fill(null);draw();persist()},'Rensa');
+
+function png(){const k=Math.max(1,Math.floor(1024/Math.max(S.w,S.h))),c=document.createElement('canvas');c.width=S.w*k;c.height=S.h*k;const x=c.getContext('2d');
+  S.px.forEach((p,i)=>{if(p){x.fillStyle=p;x.fillRect((i%S.w)*k,Math.floor(i/S.w)*k,k,k)}});return c}
+let dl=null;
+window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
+$('save').onclick=async()=>{const c=png();
+  if(dl){try{const blob=await new Promise(r=>c.toBlob(r,'image/png'));await dl.save({filename:`pixelart-${S.w}x${S.h}.png`,data:blob});return}catch(e){}}
+  if(window.top===window){const l=document.createElement('a');l.href=c.toDataURL('image/png');l.download=`pixelart-${S.w}x${S.h}.png`;document.body.append(l);l.click();l.remove();return}
+  const img=new Image();img.src=c.toDataURL('image/png');img.alt='Din bild';
+  ask('Håll fingret på bilden (eller högerklicka) och välj "Spara bild".',img,null)};
+
+addEventListener('resize',layout);
+new ResizeObserver(()=>layout()).observe($('stage'));
+$('w').value=S.w;$('h').value=S.h;$('grid').checked=S.grid;
+renderSizes();setTool(S.tool);setColor(S.color);renderRecent();ub();layout();
+hot?.ready?.(d=>{if(d?.px){Object.assign(S,d);$('w').value=S.w;$('h').value=S.h;layout()}});
+}
+</script>
+</body>
+</html>
