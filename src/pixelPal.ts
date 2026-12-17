@@ -56,6 +56,8 @@ const TAILS: [number, number, K][][] = [
 type Mood = { eyes: "open" | "blink" | "happy" | "wide" | "focus"; mouth: "none" | "w" | "o"; gx: number; gy: number; tilt: number; dy: number; tail: number; ear: boolean; puff: boolean; heart: number; stars: number; seed: number };
 
 // ---------------------------------------------------------------- piece geometry (logical px)
+// NOTE for the page: every data-anidoodle name must be unique. Two elements with one name make the
+// host log a new "rect" for that name on every poll, and the log grows without end.
 const CAT_X = 8, CAT_TOP = GROUND - BODY.length;                  // cells
 const FACE: P = [(CAT_X + 8) * CELL, (CAT_TOP + 7) * CELL];
 const EASEL_X = 54;
@@ -158,7 +160,7 @@ const mood = (t: number, s: InputState): Mood => {
   const a = s.attention;
   if (a && a !== "self" && a !== "board" && busy < 0.5) m.mouth = "w";
   // reactions, latest wins
-  const tool = ["pen", "erase", "fill", "efill", "pick", "palette", "size"].map((k) => clip(s, `click:${k}`, 30)).find(Boolean);
+  const tool = ["pen", "erase", "fill", "efill", "pick", "palette", "recent", "size"].map((k) => clip(s, `click:${k}`, 30)).find(Boolean);
   if (tool) { m.ear = !R && tool.f % 10 < 5; if (!R) m.dy = tool.f < 10 ? -1 : 0; m.mouth = "w"; }
   const hmm = clip(s, "click:undo", 44) ?? clip(s, "click:redo", 44);
   if (hmm) { m.tilt = (s.since["click:undo"] ?? -1) >= (s.since["click:redo"] ?? -1) ? -1 : 1; m.mouth = "o"; m.gy = -1; }
